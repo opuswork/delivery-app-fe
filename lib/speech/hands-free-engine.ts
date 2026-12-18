@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import {
   checkParsedDelivery,
   describeDelivery,
@@ -229,6 +230,7 @@ export class HandsFreeEngine {
 
   private handleError(event: SpeechRecognitionErrorEventLike): void {
     if (isBenignSpeechError(event.error)) return;
+    track("speech_error", `handsfree:${event.error}`);
     this.callbacks.onError(speechErrorMessage(event.error));
     this.stop();
   }

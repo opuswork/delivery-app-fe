@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { track } from "@/lib/analytics";
 import { createDelivery } from "@/lib/api/deliveries";
 import { HandsFreeEngine, type HandsFreeStatus } from "@/lib/speech/hands-free-engine";
 import { getRecognitionConstructor } from "@/lib/speech/recognition";
@@ -53,7 +54,10 @@ export function useHandsFreeAssistant({ onSaved, onKeptForLater, knownCompanies 
       keepForLater: (transcript, values, reason) =>
         onKeptForLaterRef.current(newUnsavedRecording(transcript, values, reason)),
     });
-    if (!engineRef.current.start()) {
+    if (engineRef.current.start()) {
+      track("handsfree_on");
+    } else {
+      track("speech_error", "handsfree:unsupported");
       setError("이 브라우저는 음성 인식을 지원하지 않습니다.");
     }
   }, []);

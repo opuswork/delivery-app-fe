@@ -21,3 +21,8 @@ export function adminLogin(body: AdminLoginRequest): Promise<TokenResponse> {
 export function getMe(signal?: AbortSignal): Promise<AuthUser> {
   return apiRequest<AuthUser>("/users/me", { signal });
 }
+
+/** Saves the phone number (any format; the server keeps the digits). */
+export function updatePhone(phone: string): Promise<AuthUser> {
+  return apiRequest<AuthUser>("/users/me/phone", { method: "PUT", body: { phone } });
+}

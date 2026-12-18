@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useRecordingTimer } from "@/hooks/useRecordingTimer";
+import { track } from "@/lib/analytics";
 import {
   createRecognition,
   getRecognitionConstructor,
@@ -79,6 +80,7 @@ export function useSpeechRecorder({ onComplete }: Options) {
     if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
     stopTimerRef.current = null;
     const segments = [...segmentsRef.current];
+    track("record_complete", segments.length === 0 ? "empty" : "");
     onCompleteRef.current({
       segments,
       transcript: segments.join(" "),
@@ -118,6 +120,7 @@ export function useSpeechRecorder({ onComplete }: Options) {
   const handleError = useCallback(
     (event: SpeechRecognitionErrorEventLike) => {
       if (isBenignSpeechError(event.error)) return;
+      track("speech_error", event.error);
       setError(speechErrorMessage(event.error));
       transition("error");
       recognitionRef.current?.abort();
@@ -142,6 +145,7 @@ export function useSpeechRecorder({ onComplete }: Options) {
     setInterim("");
     setError(null);
     transition("requesting");
+    track("record_start");
     // Handlers only touch refs and stable callbacks, so binding once per start is safe.
     recognition.onstart = () => {
       if (statusRef.current === "requesting") transition("recording");
@@ -152,6 +156,7 @@ export function useSpeechRecorder({ onComplete }: Options) {
     try {
       recognition.start();
     } catch {
+      track("speech_error", "start-failed");
       setError(speechErrorMessage("start-failed"));
       transition("error");
     }

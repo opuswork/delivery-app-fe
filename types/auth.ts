@@ -3,6 +3,8 @@ export interface AuthUser {
   id: number;
   /** Empty for device accounts. */
   fullName: string;
+  /** Digits only; null until entered (the app asks once). */
+  phone: string | null;
   createdAt: string;
 }
 

@@ -1,4 +1,5 @@
-import { apiRequest } from "@/lib/api-client";
+import { track } from "@/lib/analytics";
+import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
   BulkUpdateDeliveryRequest,
   DeliveryRecord,
@@ -18,8 +19,15 @@ export function listDeliveries(
   );
 }
 
-export function createDelivery(body: DeliveryRequest): Promise<DeliveryRecord> {
-  return apiRequest<DeliveryRecord>("/deliveries", { method: "POST", body });
+export async function createDelivery(body: DeliveryRequest): Promise<DeliveryRecord> {
+  try {
+    const record = await apiRequest<DeliveryRecord>("/deliveries", { method: "POST", body });
+    track("save_success");
+    return record;
+  } catch (error) {
+    track("save_fail", error instanceof ApiError ? `${error.status} ${error.message}` : "unknown");
+    throw error;
+  }
 }
 
 export function updateDelivery(

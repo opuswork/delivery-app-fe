@@ -19,6 +19,8 @@ interface RequestOptions {
   /** Attach the device's Bearer token (default true), or the admin's ("admin"). */
   auth?: boolean | "admin";
   signal?: AbortSignal;
+  /** Let the request finish after the page is hidden or closed (small bodies only). */
+  keepalive?: boolean;
 }
 
 async function extractMessage(res: Response): Promise<string> {
@@ -34,7 +36,7 @@ async function extractMessage(res: Response): Promise<string> {
 
 export async function apiRequest<T>(
   path: string,
-  { method = "GET", body, auth = true, signal }: RequestOptions = {},
+  { method = "GET", body, auth = true, signal, keepalive }: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -50,6 +52,7 @@ export async function apiRequest<T>(
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
+      keepalive,
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {

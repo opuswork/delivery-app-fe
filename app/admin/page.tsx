@@ -1,12 +1,6 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { AdminGate } from "@/components/features/admin/AdminGate";
-
-export const metadata: Metadata = {
-  title: "사용 현황 | 말로일정",
-  robots: { index: false, follow: false },
-};
-
+/** The dashboard moved to /dash. */
 export default function AdminPage() {
-  return <AdminGate />;
+  redirect("/dash");
 }

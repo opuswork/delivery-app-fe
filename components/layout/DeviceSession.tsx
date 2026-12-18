@@ -2,13 +2,32 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { PhoneRegisterDialog } from "@/components/features/auth/PhoneRegisterDialog";
 import { FullScreenLoader } from "@/components/layout/FullScreenLoader";
 import { Button } from "@/components/ui/button";
+import { useAppOpenTracking } from "@/hooks/useAppOpenTracking";
 import { AuthContext, useSessionToken } from "@/hooks/useAuth";
 import { authenticateDevice, getMe } from "@/lib/api/auth";
 import { getDeviceKey } from "@/lib/device-key";
 import { setToken } from "@/lib/token";
 import type { AuthUser } from "@/types/auth";
+
+/** "나중에" on the phone number question lasts until the app is started again. */
+const PHONE_LATER_KEY = "voice-delivery.phoneLater";
+
+function phoneAskedLater(): boolean {
+  try {
+    return window.sessionStorage.getItem(PHONE_LATER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Counts app opens once the device has a token (the events need it). */
+function AppOpenTracker() {
+  useAppOpenTracking();
+  return null;
+}
 
 /**
  * The app has no login. Without a token, this signs the device in with its
@@ -20,6 +39,7 @@ export function DeviceSession({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [phoneLater, setPhoneLater] = useState(false);
 
   useEffect(() => {
     if (token !== null) return;
@@ -52,6 +72,15 @@ export function DeviceSession({ children }: { children: React.ReactNode }) {
     setAttempt((count) => count + 1);
   }, []);
   const value = useMemo(() => ({ user }), [user]);
+  const askPhone = user !== null && user.phone === null && !phoneLater && !phoneAskedLater();
+  const later = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(PHONE_LATER_KEY, "1");
+    } catch {
+      // Storage blocked: asks again on the next page load.
+    }
+    setPhoneLater(true);
+  }, []);
 
   if (failed && !token) {
     return (
@@ -65,5 +94,11 @@ export function DeviceSession({ children }: { children: React.ReactNode }) {
     );
   }
   if (!token) return <FullScreenLoader />;
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      <AppOpenTracker />
+      {children}
+      <PhoneRegisterDialog open={askPhone} onSaved={setUser} onLater={later} />
+    </AuthContext.Provider>
+  );
 }

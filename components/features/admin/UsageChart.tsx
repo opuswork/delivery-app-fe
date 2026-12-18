@@ -9,6 +9,12 @@ import type { UsageSeriesPoint, UsageUnit } from "@/types/admin";
 const PLOT_HEIGHT = 180;
 const TICK_COUNT = 4;
 
+/** Opens and saves are both counts, so they share one axis. Colours validated as a pair. */
+export const SERIES = [
+  { key: "opens", label: "앱 열기", color: "bg-brand-blue-soft" },
+  { key: "deliveries", label: "저장", color: "bg-brand-violet" },
+] as const;
+
 /** Rounds the axis top up to 1 / 2 / 5 × 10ⁿ per tick, so ticks are clean numbers. */
 function niceMax(max: number): number {
   if (max <= TICK_COUNT) return TICK_COUNT;
@@ -25,19 +31,33 @@ function labelEvery(unit: UsageUnit, count: number): number {
   return count > 12 ? 2 : 1;
 }
 
+export function ChartLegend() {
+  return (
+    <ul className="flex items-center gap-4 text-xs text-slate-600">
+      {SERIES.map((series) => (
+        <li key={series.key} className="flex items-center gap-1.5">
+          <span className={cn("size-2.5 rounded-sm", series.color)} aria-hidden />
+          {series.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface UsageChartProps {
   points: UsageSeriesPoint[];
   unit: UsageUnit;
 }
 
 /**
- * Deliveries recorded per period: one series, so one colour and no legend
- * (the card title names it). The number of people who recorded is in the
- * tooltip rather than on a second axis.
+ * App opens next to deliveries saved, per period. A tall "열기" bar with a
+ * short "저장" bar means people open the app but do not manage to save.
  */
 export function UsageChart({ points, unit }: UsageChartProps) {
   const [active, setActive] = useState<number | null>(null);
-  const max = niceMax(Math.max(0, ...points.map((point) => point.deliveries)));
+  const max = niceMax(
+    Math.max(0, ...points.flatMap((point) => [point.deliveries, point.opens])),
+  );
   const ticks = Array.from({ length: TICK_COUNT + 1 }, (_, i) => (max / TICK_COUNT) * i);
   const every = labelEvery(unit, points.length);
   const last = points.length - 1;
@@ -76,26 +96,32 @@ export function UsageChart({ points, unit }: UsageChartProps) {
             ))}
             <ol className="absolute inset-0 flex items-end" onMouseLeave={() => setActive(null)}>
               {points.map((point, index) => {
-                const height = (point.deliveries / max) * PLOT_HEIGHT;
                 const label = periodLabel(point.period, unit, true);
                 return (
-                  // The whole column is the hover target, not just the bar.
+                  // The whole column is the hover target, not just the bars.
                   <li
                     key={point.period}
                     tabIndex={0}
-                    aria-label={`${label}: ${point.deliveries}건, ${point.activeUsers}명 기록`}
-                    className="flex h-full flex-1 cursor-default items-end justify-center px-px outline-none"
+                    aria-label={`${label}: 앱 열기 ${point.opens}회(${point.openUsers}명), 저장 ${point.deliveries}건(${point.activeUsers}명)`}
+                    className="flex h-full flex-1 cursor-default items-end justify-center gap-0.5 px-px outline-none"
                     onMouseEnter={() => setActive(index)}
                     onFocus={() => setActive(index)}
                     onBlur={() => setActive(null)}
                   >
-                    <div
-                      className={cn(
-                        "w-full max-w-6 rounded-t bg-brand-violet transition-opacity",
-                        active !== null && active !== index && "opacity-40",
-                      )}
-                      style={{ height: point.deliveries > 0 ? Math.max(height, 2) : 0 }}
-                    />
+                    {SERIES.map((series) => {
+                      const value = point[series.key];
+                      return (
+                        <div
+                          key={series.key}
+                          className={cn(
+                            "w-full max-w-3 rounded-t transition-opacity",
+                            series.color,
+                            active !== null && active !== index && "opacity-40",
+                          )}
+                          style={{ height: value > 0 ? Math.max((value / max) * PLOT_HEIGHT, 2) : 0 }}
+                        />
+                      );
+                    })}
                   </li>
                 );
               })}
@@ -123,9 +149,13 @@ export function UsageChart({ points, unit }: UsageChartProps) {
           role="status"
         >
           <p className="font-medium">{periodLabel(shown.period, unit, true)}</p>
-          <p className="mt-0.5 tabular-nums">기록 {shown.deliveries.toLocaleString("ko-KR")}건</p>
-          <p className="tabular-nums text-slate-300">
-            기록한 사용자 {shown.activeUsers.toLocaleString("ko-KR")}명
+          <p className="mt-0.5 tabular-nums">
+            앱 열기 {shown.opens.toLocaleString("ko-KR")}회{" "}
+            <span className="text-slate-300">· {shown.openUsers}명</span>
+          </p>
+          <p className="tabular-nums">
+            저장 {shown.deliveries.toLocaleString("ko-KR")}건{" "}
+            <span className="text-slate-300">· {shown.activeUsers}명</span>
           </p>
         </div>
       ) : null}
